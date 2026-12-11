@@ -1,0 +1,45 @@
+# WordPress security audit lab -- vulnerable component + auth surface, ~30 min.
+# One WordPress container with a deliberately abandoned plugin and an
+# unprotected REST route. The POC's live mode sweeps this site's wp-content;
+# no exploitation is performed -- the analyzer only reads source.
+#
+# SETUP:
+#   1. python v5-poc\wordpress-security-audit-poc.py --selftest
+#   2. docker compose up -d          (WordPress on :8088, DB internal)
+#   3. Complete the installer at http://127.0.0.1:8088, then drop the lab
+#      plugin into wp-content/plugins/legacy-lab/ (a plugin registering
+#      wp_ajax_nopriv_export_data and a REST route with no
+#      permission_callback).
+#   4. Export and sweep:
+#      docker compose exec wordpress tar cf - wp-content > wp-content.tar
+#      python v5-poc\wordpress-security-audit-poc.py <extracted>\wp-content
+#      Expect: nopriv actions and unprotected REST routes enumerated.
+#
+# HOW THE SURFACE IS BUILT: the plugin's export callback ships full post
+# content to any unauthenticated caller -- the classic subscriber-level
+# finding, reproduced locally so the fix (permission_callback) is one line
+# you can flip and re-run against.
+#
+# WHAT THIS LAB TEACHES: enumeration beats exploitation -- the grep found
+# the issue in minutes, and the abandonment clock would have predicted it.
+services:
+  db:
+    image: mariadb:11
+    container_name: wp-lab-db
+    environment:
+      MYSQL_ROOT_PASSWORD: labroot
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: labpass
+  wordpress:
+    image: wordpress:6-php8.2-apache
+    container_name: wp-lab-site
+    ports:
+      - "8088:80"
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: labpass
+      WORDPRESS_DB_NAME: wordpress
+    depends_on:
+      - db
