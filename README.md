@@ -19,7 +19,7 @@ The census reframes responsibility. Site owners hear "WordPress" when a vendor s
 
 ## The abandonment clock
 
-The model that organizes the census work is what I call the abandonment clock: every installed component is running down a clock that starts when its maintainer loses interest, and the site's risk is the number of clocks running and how far each has wound. The clock's mechanics: a plugin abandoned in the repository keeps working, keeps being installed, and stops receiving fixes, while the public vulnerability databases track plugin and theme vulnerability counts in the five figures. Reading the clock is cheap: the WordPress.org directory exposes `last_updated` per slug, a `readme.txt` stable tag years behind the current release is a winding clock, and a premium plugin whose vendor's domain lapsed has struck. The clock earns its keep in triage: when the census returns thirty plugins, abandonment -- not the CVE search -- sets the test order, because the abandoned component's next CVE has no fix coming at all. Remediation for a wound-down clock is replace or remove -- there is nothing to update to -- a procurement conversation the CVE scanner never starts.
+The model that organizes the census work is what I call the abandonment clock: every installed component is running down a clock that starts when its maintainer loses interest, and the site's risk is the number of clocks running and how far each has wound. The clock's mechanics: a plugin abandoned in the repository keeps working, keeps being installed, and stops receiving fixes, while the public vulnerability databases track plugin and theme vulnerability counts in the five figures. Reading the clock is cheap: the WordPress.org directory exposes `last_updated` per slug, a `readme.txt` stable tag years behind the current release is a winding clock, and a premium plugin whose vendor's domain lapsed has struck: the component's next CVE has no fix coming at all. Remediation for a wound-down clock is replace or remove -- there is nothing to update to -- a procurement conversation the CVE scanner never starts.
 
 ## The plugin vulnerability taxonomy is learned, not intuited
 
@@ -125,11 +125,27 @@ falsepositives:
 level: high
 ```
 
-On a busy multi-site server expect a handful of hits a month from sloppy dev workflows; that residual budget is acceptable precisely because the true-positive case is rare and catastrophic. Pair the rule with a nightly diff of the mu-plugins directory and the wp_options `active_plugins` and `_transient_*` blobs, which is where 90% of durable WordPress persistence hides after the shell itself is cleaned.
+On a busy multi-site server expect a handful of hits a month from sloppy dev workflows; that residual budget is acceptable precisely because the true-positive case is rare and catastrophic. Pair the rule with a nightly diff of the mu-plugins directory and the wp_options `active_plugins` and `_transient_*` blobs, where 90% of durable WordPress persistence hides after the shell is cleaned.
 
 ## What I Would Hunt Next
 
-(1) Every ajax and REST action registered with `wp_ajax_nopriv_` or `register_rest_route` without a `permission_callback` -- that grep takes minutes and reliably finds subscriber-level privilege issues on real estates. (2) Components whose last update predates their last published vulnerability: abandonment is the leading indicator that predicts next quarter's breach. (3) The reset-password and user-enumeration flows on any site with paid accounts, because credential-layer weakness outperforms plugin exploitation for an attacker who has already picked a target.
+(1) Every ajax and REST action registered with `wp_ajax_nopriv_` or `register_rest_route` without a `permission_callback` -- that grep takes minutes and reliably finds subscriber-level privilege issues on real estates. (2) Components whose last update predates their last published vulnerability: abandonment is the leading indicator that predicts next quarter's breach. (3) The reset-password and user-enumeration flows on any site with paid accounts, because credential-layer weakness outperforms plugin exploitation for an attacker who has picked a target.
+
+## Proof of concept
+
+`v5-poc/wordpress-security-audit-poc.py` is the component-plus-auth-surface analyzer: version-stamped components diffed against the abandonment clock, then a grep of every `wp_ajax_nopriv_` action and REST route without a `permission_callback`:
+
+```python
+unprot = [l for l in lines if "register_rest_route" in l
+          and "permission_callback" not in l]
+```
+
+On the embedded fixture it reports `legacy-slider` 2.1 abandoned since 2019 with a known RCE chain, two nopriv actions and one unprotected REST route, and the mu-plugin persistence check. Live mode sweeps a wp-content tree you exported from a site you own.
+
+## The lab
+
+`v5-lab/wordpress-security-audit-lab.yml` runs WordPress 6 on :8088 with a deliberately abandoned lab plugin -- an unauthenticated export action and an unprotected REST route -- so the fix is one line to flip and re-run against.
+
 ---
 
 **Hasan Adibara** -- Pentest Team Lead (MTN Irancell), Red Team Operations, Web & Network Penetration Testing. PTES / OWASP / MITRE ATT&CK.
